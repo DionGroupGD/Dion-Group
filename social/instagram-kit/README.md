@@ -46,3 +46,30 @@ ffmpeg -y -loop 1 -framerate 30 -i out2/reel-frame.png -i ../../film/axon/axon-p
 | `captions.md` | Profile fields and the four launch captions |
 
 Images come from `tms/assets/`, the logo from `favicon-512x512.png`, fonts from `fonts/`. Nothing in the posts invents clients, numbers or results; the private Amphora preview is left out until the client agrees.
+
+## Realistic devices (3D)
+
+The kit's MacBooks, iPhones and iPads are rendered as real 3D models (three.js in headless Chromium): MacBook Pro 14" with keyboard, notch and hinge, iPhone 16 Pro with titanium frame and Dynamic Island, iPad Pro 12.9" with even bezels. Screens are drawn onto them as textures.
+
+`devices3d/` renders the devices:
+
+```bash
+cd social/instagram-kit/devices3d
+npm i && ./stage-tex.sh
+python3 -m http.server 8123 --bind 127.0.0.1 &   # scene.html loads its textures over http
+node render3d.js jobs-fix.js                      # -> renders/<slide>--<n>.png + .json (screen-space position of each device)
+```
+
+Chromium needs `--use-angle=swiftshader` without a GPU; render3d.js passes it. Each job sets the camera, device type (`mac`, `phone`, `ipad`), angle and screen (`img`, `bg`, `mode`, `full`, `app`).
+
+`overlay/` swaps flat device frames in finished slides for those renders, keeping everything else:
+
+```bash
+cd social/instagram-kit/overlay
+python3 detect.py <slides-dir> <slide names...> > det.json   # find the old frames
+python3 refine.py <slides-dir>                                # split laptop+phone groups -> devices.json
+python3 compose.py <slides-dir> ../devices3d/renders out      # rebuild the ground, place the renders
+python3 reel.py <slides-dir> ../devices3d/renders out          # 9:16 Reel frames from the same parts
+```
+
+Better long term: build the renders into the kit's own source (`social/instagram/kit.html` on the laptop) as images, instead of overlaying finished slides.
