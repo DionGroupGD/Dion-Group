@@ -73,3 +73,11 @@ python3 reel.py <slides-dir> ../devices3d/renders out          # 9:16 Reel frame
 ```
 
 Better long term: build the renders into the kit's own source (`social/instagram/kit.html` on the laptop) as images, instead of overlaying finished slides.
+
+## Photographic MacBook Pro 14" and iPad Pro 12.9" frames
+
+Laptops and iPads use front-view photographic frames instead of the 3D models, which looked computer-made at slide size. iPhones stay 3D.
+
+- `frames/macbook-pro-14-m5.png` and `frames/ipad-pro-11-m5.png` come from Device Mockup Studio (MIT, `frames/LICENSE-device-mockup-studio.txt`).
+- `frames/make_frames.py` builds `mbp14.png`, with its screen stretched to the real 3024x1964 shape, and `ipadpro129.png`, an iPad Pro 12.9" in landscape with a 4:3 screen and the front camera moved to the short edge. Straight sections are stretched or trimmed and corners are never scaled. Geometry goes to `frames.json`.
+- `frames/devframe.py` draws a screen into a frame: macOS menu bar or iPad status bar, the screenshot and a light glass sheen. `overlay/compose.py` uses it for every `mac` and `ipad` it places.

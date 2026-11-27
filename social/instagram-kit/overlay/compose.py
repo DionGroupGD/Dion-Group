@@ -10,6 +10,12 @@ OUT = Path(sys.argv[3]) if len(sys.argv) > 3 else None
 if OUT: OUT.mkdir(parents=True, exist_ok=True)
 only = sys.argv[4].split(',') if len(sys.argv) > 4 else None
 dev = json.load(open(Path(__file__).with_name('devices.json')))
+FRAMES_DIR = Path(__file__).resolve().parent.parent / 'frames'
+sys.path.insert(0, str(FRAMES_DIR))
+import devframe
+_jobs = json.loads((Path(__file__).resolve().parent.parent / 'devices3d' / 'jobs-fix.js').read_text().replace('module.exports = ', '').rstrip().rstrip(';'))
+SCREENS = {j['name']: j['cfg']['devices'][0]['screen'] for j in _jobs}
+TEX = Path(__file__).resolve().parent.parent / 'devices3d'
 
 def pushpull(img, known):
     H, W = known.shape
@@ -70,8 +76,18 @@ def place(base, name, items, dy=0, Hlim=None):
     order = sorted(range(len(items)), key=lambda i: 0 if items[i]['type'] in ('mac', 'ipad') else 1)
     for i in order:
         d = items[i]; x0, y0, x1, y1 = d['frame']; y0 += dy; y1 += dy
-        ren = Image.open(REN / f'{name}--{i}.png'); info = json.load(open(REN / f'{name}--{i}.json'))[0]
-        if d['type'] == 'mac':
+        if d['type'] in ('mac', 'ipad'):  # photographic frame, front view
+            sc = SCREENS[f'{name}--{i}']; kw = {}
+            if d['type'] == 'mac' and sc.get('app'): kw['app'] = sc['app']
+            ren, f = devframe.device(d['type'], TEX / sc['img'], **kw)
+            fx0, fy0, fx1, fy1 = f['lid'] if d['type'] == 'mac' else f['outer']
+            s = (x1 - x0) / (fx1 - fx0); ox, oy = x0 - fx0 * s, y0 - fy0 * s
+            info = {'lid': [fx0, fy0, fx1, fy1], 'box': [0, 0, ren.width, f.get('bottom', fy1)]}
+        else:
+            ren = Image.open(REN / f'{name}--{i}.png'); info = json.load(open(REN / f'{name}--{i}.json'))[0]
+        if d['type'] in ('mac', 'ipad'):
+            pass
+        elif d['type'] == 'mac':
             lx0, ly0, lx1, ly1 = info['lid']; s = (x1 - x0) / (lx1 - lx0)
             room = Hlim + 40 - y0; need = (info['box'][3] - ly0)
             if need * s > room: s = room / need  # keep the whole laptop on the slide
