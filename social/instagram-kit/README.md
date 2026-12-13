@@ -81,3 +81,17 @@ Laptops and iPads use front-view photographic frames instead of the 3D models, w
 - `frames/macbook-pro-14-m5.png` and `frames/ipad-pro-11-m5.png` come from Device Mockup Studio (MIT, `frames/LICENSE-device-mockup-studio.txt`).
 - `frames/make_frames.py` builds `mbp14.png`, with its screen stretched to the real 3024x1964 shape, and `ipadpro129.png`, an iPad Pro 12.9" in landscape with a 4:3 screen and the front camera moved to the short edge. Straight sections are stretched or trimmed and corners are never scaled. Geometry goes to `frames.json`.
 - `frames/devframe.py` draws a screen into a frame: macOS menu bar or iPad status bar, the screenshot and a light glass sheen. `overlay/compose.py` uses it for every `mac` and `ipad` it places.
+
+## Quote Agent, Altavon and the new intro (`products/`)
+
+Slides in the laptop kit's look, rebuilt from the live site's own fonts (Commissioner, JetBrains Mono) and colours, calibrated against the existing slides: Quote Agent (7), Altavon (7), the intro's products slide with four rows, its Quote Agent and Altavon slides, two highlight covers, and the Altavon film Reel's frame and cover.
+
+```bash
+cd social/instagram-kit/products
+./prepare.sh                 # fonts, screens from dion-group.com, MacBook device images
+python3 gen.py               # writes qa.html, alt.html, intro.html, hl.html, reel.html
+node render.js qa.html quote-agent alt.html altavon intro.html intro hl.html hl reel.html reel
+```
+
+Amphora is held back from the launch because the site says it is revealed in 2027.
+
