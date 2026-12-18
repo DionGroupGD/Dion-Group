@@ -40,12 +40,12 @@ function endCard(o) {
   const parts = [];
   const add = (css, html, d) => { const e = el('div', root, Object.assign({ position: 'absolute', left: '0', width: '1080px', textAlign: 'center' }, css)); e.innerHTML = html; parts.push([e, d]); return e; };
   add({ top: '560px', display: 'flex', justifyContent: 'center' }, o.logo, .15);
-  const hl = add({ top: '760px', font: '520 92px/1.04 C,sans-serif', letterSpacing: '-.04em', color: '#fff' }, o.headline, .3);
+  const hl = add({ top: (o.hlTop || 760) + 'px', font: `520 ${o.hlSize || 92}px/1.04 C,sans-serif`, letterSpacing: '-.04em', color: '#fff' }, o.headline, .3);
   hl.querySelectorAll('mark').forEach(m => Object.assign(m.style, { background: o.accent, color: '#16131d', padding: '0 .08em', borderRadius: '.06em' }));
   add({ top: o.subTop || '1000px', font: '440 36px/1.35 C,sans-serif', color: '#b9b2bd', letterSpacing: '-.01em' }, o.sub, .5);
   add({ top: o.ctaTop || '1120px', display: 'flex', justifyContent: 'center' }, `<div style="background:${o.accent};color:#16131d;font:600 38px/1 C,sans-serif;letter-spacing:-.02em;padding:30px 46px;border-radius:60px;box-shadow:0 18px 50px rgba(0,0,0,.35)">${o.cta}</div>`, .65);
   add({ top: o.urlTop || '1262px', font: '500 30px/1 M,monospace', color: '#e9e4ec', letterSpacing: '.02em' }, o.url, .8);
-  add({ top: '1400px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '14px', font: '480 24px/1 C,sans-serif', color: '#938d9b' }, `<img src="a/dg-light.png" style="height:22px">A Dion Group product`, .95);
+  add({ top: '1400px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '14px', font: '480 24px/1 C,sans-serif', color: '#938d9b' }, o.footer || `<img src="a/dg-light.png" style="height:22px">A Dion Group product`, .95);
   sfx(o.t0 + .05, 'whoosh', .8);
   UPS.push(t => {
     if (!show(root, t >= o.t0)) return;

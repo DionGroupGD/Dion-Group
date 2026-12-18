@@ -17,8 +17,8 @@ html,body{margin:0;padding:0;background:#000}
 <script src="engine.js"></script>
 <script src="brand.js"></script>
 <script>
-// only the three Reel scripts in this folder can be loaded
-const REELS = { qa: 'qa.js', alt: 'alt.js', axon: 'axon.js' };
+// only the Reel scripts in this folder can be loaded
+const REELS = { qa: 'qa.js', alt: 'alt.js', axon: 'axon.js', intro: 'intro.js' };
 const R = new URLSearchParams(location.search).get('r');
 const s = document.createElement('script'); s.src = Object.prototype.hasOwnProperty.call(REELS, R) ? REELS[R] : REELS.qa;
 s.onload = async () => {
