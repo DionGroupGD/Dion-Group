@@ -40,7 +40,7 @@ calls, so a Greek or German version is a copy of the file with new strings.
 **Intro** (post first, pin)
 We build software. Our own, and yours.
 Our own: Axon TMS runs truck yards from gate to dock. Quote Agent turns customer requests into draft quotes.
-Altavon gets one load many prices. Yours: AI agents and chatbots, websites and online shops, apps and customer
+Altavon gets one load priced by many carriers. Yours: AI agents and chatbots, websites and online shops, apps and customer
 portals, booking systems and product configurators. A short call, a clear proposal, and a team that stays.
 In English, German or Greek. Link in bio.
 #softwaredevelopment #customsoftware #aiagents #webdevelopment #greece
