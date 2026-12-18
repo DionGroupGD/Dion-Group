@@ -17,8 +17,10 @@ html,body{margin:0;padding:0;background:#000}
 <script src="engine.js"></script>
 <script src="brand.js"></script>
 <script>
-const R = new URLSearchParams(location.search).get('r') || 'qa';
-const s = document.createElement('script'); s.src = R + '.js';
+// only the three Reel scripts in this folder can be loaded
+const REELS = { qa: 'qa.js', alt: 'alt.js', axon: 'axon.js' };
+const R = new URLSearchParams(location.search).get('r');
+const s = document.createElement('script'); s.src = Object.prototype.hasOwnProperty.call(REELS, R) ? REELS[R] : REELS.qa;
 s.onload = async () => {
   await document.fonts.ready;
   const imgs = [...document.images, ...[...document.querySelectorAll('div')].map(d => d.style.backgroundImage).filter(Boolean).map(b => { const i = new Image(); i.src = b.slice(5, -2); return i; })];
