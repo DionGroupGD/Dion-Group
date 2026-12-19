@@ -41,6 +41,14 @@ const sfx = (t, type, vol = 1) => SFX.push({ t: +t.toFixed(3), type, vol });
 const show = (e, on) => { const d = on ? (e._d || '') : 'none'; if (e.style.display !== d) e.style.display = d; return on; };
 
 // ---------- background ----------
+// plain product background: paper colour plus a faint dot grid (Quote Agent, Altavon)
+function paper(bg = '#f4f4f1', dot = 'rgba(22,19,29,.10)') {
+  document.getElementById('stage').style.background = bg;
+  el('div', BG, { position: 'absolute', left: 0, top: 0, width: '1080px', height: '1920px',
+    backgroundImage: `radial-gradient(${dot} 1.6px, transparent 1.9px)`, backgroundSize: '30px 30px', backgroundPosition: '15px 15px' });
+  el('div', BG, { position: 'absolute', left: 0, top: 0, width: '1080px', height: '1920px',
+    background: `radial-gradient(70% 45% at 50% 42%, ${bg}00 0%, ${bg}00 45%, ${bg} 100%)` });
+}
 function aurora(keys) {
   const blobs = [
     ['rgba(255,196,170,.75)', -260, -240, 1250],
@@ -74,6 +82,7 @@ class Shot {
   }
   on(t) { return t >= this.o.t0 && t < this.o.t1; }
   rect(t) { return tr(t, this.o.rect); }
+  FR(t) { return this.rect(t); }
   camAt(t) {
     const r = this.rect(t), o = this.o; let [cx, cy, lw] = trc(t, o.cam); let s = r[2] / lw;
     if (o.clampX) s = Math.max(s, r[2] / o.iw); if (o.clampY) s = Math.max(s, r[3] / o.ih);
@@ -91,7 +100,7 @@ class Shot {
     Object.assign(this.root.style, {
       left: r[0] + 'px', top: r[1] + 'px', width: r[2] + 'px', height: r[3] + 'px', opacity: a,
       borderRadius: lerp(o.radius, 6 * r[2] / 1266, fa) + 'px',
-      boxShadow: `0 ${50 * sh}px ${110 * sh}px rgba(40,28,60,${.22 * sh}), 0 ${10 * sh}px ${26 * sh}px rgba(40,28,60,${.12 * sh}), 0 0 0 1px rgba(22,19,29,${.08 * sh})`,
+      boxShadow: `0 ${50 * sh}px ${110 * sh}px rgba(40,28,60,${.22 * sh}), 0 ${10 * sh}px ${26 * sh}px rgba(40,28,60,${.12 * sh}), 0 0 0 ${o.border ? 4 : 1}px ${o.border || `rgba(22,19,29,${.08 * sh})`}`,
     });
     this.cam.style.transform = `translate(${r[2] / 2 - c.cx * c.s}px,${r[3] / 2 - c.cy * c.s}px) scale(${c.s})`;
     if (this.fr) {
@@ -130,6 +139,7 @@ class Phone {
     UPS.push(t => this.update(t));
   }
   on(t) { return t >= this.o.t0 && t < this.o.t1; }
+  FR(t) { const g = this.geo(t); return [g.left + PB.hx * g.k, g.top + PB.hy * g.k, PB.hw * g.k, PB.hh * g.k]; }
   geo(t) { const [cx, cy, hs] = tr(t, this.o.pos); const k = hs / PB.h; return { k, left: cx - PB.w * k / 2, top: cy - hs / 2, sc: tr(t, this.o.scroll) }; }
   map(x, y, t) { const g = this.geo(t); return [g.left + (PB.hx + x * this.si) * g.k, g.top + (PB.hy + this.sbh + (y - g.sc) * this.si) * g.k, this.si * g.k]; }
   local(X, Y, t) { const g = this.geo(t); return [(X - g.left) / g.k - PB.hx, (Y - g.top) / g.k - PB.hy, 1 / g.k]; }
@@ -159,10 +169,10 @@ function piece(target, src, sbox, dx, dy, t0, t1, fn, extra) {
   return e;
 }
 // typed text inside an input: covers the placeholder, then types
-function typed(target, box, text, css, t0, t1, cps = 16, cover = '#fff') {
+function typed(target, box, text, css, t0, t1, cps = 16, cover = '#fff', silent = false) {
   const e = item(target, box, { background: cover, display: 'flex', alignItems: 'center', whiteSpace: 'pre', ...css }, t0, t1);
   const n = text.length;
-  for (let i = 0; i < n; i++) if (text[i] !== ' ') sfx(t0 + .12 + i / cps, 'key', .55);
+  if (!silent) for (let i = 0; i < n; i++) if (text[i] !== ' ') sfx(t0 + .12 + i / cps, 'key', .55);
   UPS.push(t => {
     if (t < t0 || t >= t1) return;
     const k = Math.floor(clamp((t - t0 - .12) * cps, 0, n));
@@ -247,7 +257,7 @@ function tap(target, x, y, tc, color = '#7b5cf0') {
 
 // ---------- captions ----------
 function caption(t0, t1, eyebrow, html, o = {}) {
-  o = Object.assign({ size: 82, top: 262, mark: '#D4FF3A', color: '#16131d' }, o);
+  o = Object.assign({ size: 82, top: 248, mark: '#D4FF3A', color: '#16131d' }, o);
   const box = el('div', CAP, { position: 'absolute', left: '52px', top: o.top + 'px', width: '976px' });
   if (eyebrow) el('div', box, { font: '500 22px/1 M,monospace', letterSpacing: '.14em', color: o.eyeColor || '#6a6170', marginBottom: '22px', textTransform: 'uppercase' }).textContent = eyebrow;
   const h = el('div', box, { font: `520 ${o.size}px/1.04 C,sans-serif`, letterSpacing: '-.038em', color: o.color });
@@ -291,11 +301,44 @@ function node(css, html, t0, t1, fn, parent) {
   return e;
 }
 
-window.seek = t => { UPS.forEach(f => f(t)); };
+const PRE = []; window.SHIFTV = 0;
+window.seek = t => { PRE.forEach(f => f(t)); UPS.forEach(f => f(t - window.SHIFTV)); };
 window.whoosh = (t, v = .7) => sfx(t, 'whoosh', v);
 
 // a layer whose content fades out above y=top (so zoomed devices slide under the caption cleanly)
 function maskLayer(top = 520, soft = 90) {
   const m = `linear-gradient(to bottom, transparent ${top}px, #000 ${top + soft}px)`;
   return el('div', S, { position: 'absolute', left: 0, top: 0, width: '1080px', height: '1920px', webkitMaskImage: m, maskImage: m });
+}
+
+// ---------- magnifier: a viewfinder on the whole screen, joined by a soft wedge to a big detail panel ----------
+function lensLink(src, lens, t0, t1, color, side = 'below') {
+  const vf = el('div', FX, { position: 'absolute', border: `3px solid ${color}`, borderRadius: '8px', boxShadow: '0 0 0 1.5px rgba(22,19,29,.45)', boxSizing: 'border-box' });
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', 1080); svg.setAttribute('height', 1920);
+  Object.assign(svg.style, { position: 'absolute', left: 0, top: 0 }); FX.insertBefore(svg, FX.firstChild);
+  const poly = document.createElementNS(NS, 'polygon'); poly.setAttribute('fill', color); svg.appendChild(poly);
+  const l1 = document.createElementNS(NS, 'line'), l2 = document.createElementNS(NS, 'line');
+  [l1, l2].forEach(l => { l.setAttribute('stroke', color); l.setAttribute('stroke-width', 3); l.setAttribute('stroke-dasharray', '2 7'); l.setAttribute('stroke-linecap', 'round'); svg.appendChild(l); });
+  UPS.push(t => {
+    const on = t >= t0 && t < t1 && src.on(t) && lens.on(t); show(vf, on); svg.style.display = on ? '' : 'none'; if (!on) return;
+    const c = lens.camAt(t), vw = c.r[2] / c.s, vh = c.r[3] / c.s;
+    let [x0, y0] = src.map(c.cx - vw / 2, c.cy - vh / 2, t), [x1, y1] = src.map(c.cx + vw / 2, c.cy + vh / 2, t);
+    const a = Math.min(u(t, t0, t0 + .35, 'out'), 1 - u(t, t1 - .3, t1), tr(t, lens.o.alpha));
+    Object.assign(vf.style, { left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px', opacity: a });
+    const r = c.r; let P, G;
+    // P: the two guide lines (viewfinder corner -> magnifier corner); G: tint only in the gap between the panels
+    const sr = src.FR ? src.FR(t) : null;
+    if (side === 'below') {
+      P = [[x0, y1], [x1, y1], [r[0] + r[2], r[1]], [r[0], r[1]]];
+      const yb = sr ? sr[1] + sr[3] : y1, at = (p, q) => p[0] + (q[0] - p[0]) * clamp((yb - p[1]) / Math.max(1, q[1] - p[1]), 0, 1);
+      G = [[at(P[0], P[3]), yb], [at(P[1], P[2]), yb], P[2], P[3]];
+    } else {
+      P = [[x1, y0], [x1, y1], [r[0], r[1] + r[3]], [r[0], r[1]]];
+      const xb = sr ? sr[0] + sr[2] : x1, at = (p, q) => p[1] + (q[1] - p[1]) * clamp((xb - p[0]) / Math.max(1, q[0] - p[0]), 0, 1);
+      G = [[xb, at(P[0], P[3])], [xb, at(P[1], P[2])], P[2], P[3]];
+    }
+    poly.setAttribute('points', G.map(p => p.join(',')).join(' ')); poly.setAttribute('fill-opacity', .16 * a);
+    [[l1, P[0], P[3]], [l2, P[1], P[2]]].forEach(([l, p, q]) => { l.setAttribute('x1', p[0]); l.setAttribute('y1', p[1]); l.setAttribute('x2', q[0]); l.setAttribute('y2', q[1]); l.setAttribute('stroke-opacity', .7 * a); });
+  });
 }
