@@ -1,0 +1,252 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+/* Photoreal MacBook Pro 14" and iPhone 16 Pro, built in millimetres.
+   window.go(cfg) renders one composition to a transparent canvas and resolves when done. */
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('img ' + src)); i.src = src; });
+const rad = d => d * Math.PI / 180;
+
+function rrShape(w, h, r) {
+  const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.absarc(x + w - r, y + r, r, -Math.PI / 2, 0, false);
+  s.lineTo(x + w, y + h - r); s.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2, false);
+  s.lineTo(x + r, y + h); s.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false);
+  s.lineTo(x, y + r); s.absarc(x + r, y + r, r, Math.PI, 1.5 * Math.PI, false);
+  return s;
+}
+function shapeUV(geo, w, h) { // map shape coords to 0..1
+  const p = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + .5, p.getY(i) / h + .5);
+  uv.needsUpdate = true; return geo;
+}
+function canvasTex(c, renderer) {
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
+}
+const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+
+/* ---------- screen artwork ---------- */
+function statusBar(g, W, dark) {
+  const c = dark ? '#fff' : '#000'; g.fillStyle = c; g.strokeStyle = c;
+  g.font = '600 50px Inter, -apple-system, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('9:41', 196, 96);
+  const bx = W - 312, by = 96; // signal bars
+  [12, 18, 25, 32].forEach((h, i) => { rr(g, bx + i * 15, by + 16 - h, 10, h, 3); g.fill(); });
+  g.lineWidth = 7; g.lineCap = 'round'; // wifi
+  const wx = bx + 100, wy = by + 16;
+  [30, 19, 8].forEach((r, i) => { g.beginPath(); if (i < 2) { g.arc(wx, wy, r, rad(-135), rad(-45)); g.stroke(); } else { g.arc(wx, wy - 3, 6, 0, Math.PI * 2); g.fill(); } });
+  g.globalAlpha = .4; g.lineWidth = 3; rr(g, bx + 150, by - 16, 78, 36, 11); g.stroke(); g.globalAlpha = 1; // battery
+  rr(g, bx + 155, by - 11, 62, 26, 7); g.fill();
+  g.globalAlpha = .45; rr(g, bx + 232, by - 5, 5, 14, 2); g.fill(); g.globalAlpha = 1;
+}
+async function phoneCanvas(s) {
+  const W = 1206, H = 2622, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = s.bg || '#fff'; g.fillRect(0, 0, W, H);
+  const im = await loadImg(s.img), top = s.full ? 0 : 150;
+  if (s.mode === 'width') { const k = W * (s.zoom || 1) / im.width, dw = im.width * k, dh = im.height * k; g.drawImage(im, (W - dw) / 2, top + (s.dy || 0), dw, dh); }
+  else { const k = Math.max(W / im.width, (H - top) / im.height), dw = im.width * k; g.drawImage(im, (W - dw) / 2, top, dw, im.height * k); }
+  if (!s.full) statusBar(g, W, s.dark);
+  g.fillStyle = '#000'; rr(g, (W - 378) / 2, 33, 378, 111, 55.5); g.fill(); // Dynamic Island
+  g.fillStyle = s.dark ? 'rgba(255,255,255,.8)' : 'rgba(0,0,0,.78)'; rr(g, (W - 420) / 2, H - 40, 420, 15, 7.5); g.fill();
+  const gl = g.createLinearGradient(0, 0, W, H * .55); gl.addColorStop(0, 'rgba(255,255,255,.10)'); gl.addColorStop(.35, 'rgba(255,255,255,.025)'); gl.addColorStop(.5, 'rgba(255,255,255,0)');
+  g.fillStyle = gl; g.fillRect(0, 0, W, H);
+  return c;
+}
+async function macCanvas(s) {
+  const W = 3024, H = 1964, MB = 74, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = s.bg || '#f3efe9'; g.fillRect(0, 0, W, H);
+  const im = await loadImg(s.img), k = Math.max(W / im.width, (H - MB) / im.height), dw = im.width * k;
+  g.drawImage(im, (W - dw) / 2, MB, dw, im.height * k);
+  g.fillStyle = 'rgba(28,28,30,.94)'; g.fillRect(0, 0, W, MB); // menu bar
+  g.fillStyle = '#f2f2f4'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = '700 30px Inter, sans-serif';
+  let x = 46; g.fillText(s.app || 'Axon', x, MB / 2 + 1); x += g.measureText(s.app || 'Axon').width + 40;
+  g.font = '500 30px Inter, sans-serif';
+  for (const m of ['File', 'Edit', 'View', 'Window', 'Help']) { g.fillText(m, x, MB / 2 + 1); x += g.measureText(m).width + 38; }
+  g.textAlign = 'right'; g.fillText('Tue 9:41', W - 46, MB / 2 + 1);
+  g.fillStyle = '#000'; const nw = 390; rr(g, (W - nw) / 2, -30, nw, MB + 30, 22); g.fill(); // notch
+  g.fillStyle = '#1a2233'; g.beginPath(); g.arc(W / 2, MB / 2 - 4, 7, 0, Math.PI * 2); g.fill();
+  const gl = g.createLinearGradient(0, 0, W * .6, H); gl.addColorStop(0, 'rgba(255,255,255,.07)'); gl.addColorStop(.4, 'rgba(255,255,255,0)');
+  g.fillStyle = gl; g.fillRect(0, 0, W, H);
+  return c;
+}
+function keyboardCanvases(Wmm, Dmm) {
+  const S = 10, W = Wmm * S, H = Dmm * S;
+  const col = document.createElement('canvas'), met = document.createElement('canvas');
+  col.width = met.width = W; col.height = met.height = H;
+  const g = col.getContext('2d'), m = met.getContext('2d');
+  g.fillStyle = '#cfd1d4'; g.fillRect(0, 0, W, H); m.fillStyle = '#fff'; m.fillRect(0, 0, W, H);
+  const u = 19 * S, kw = 280 * S, x0 = (W - kw) / 2, y0 = 20 * S; // keyboard block from back edge (canvas top)
+  const rows = [[[1.5], ...Array(12).fill([1]), [1]], [...Array(13).fill([1]), [1.5]], [[1.5], ...Array(13).fill([1])],
+    [[1.8], ...Array(11).fill([1]), [1.7]], [[2.35], ...Array(10).fill([1]), [2.15]], [[1], [1], [1], [1.25], [5], [1.25], [1], [1], [1], [1]]];
+  const rowH = [.62, 1, 1, 1, 1, 1];
+  // dark well behind keys
+  const wellH = (rowH.reduce((a, b) => a + b, 0)) * u + 6 * S;
+  [g, m].forEach((c, i) => { c.fillStyle = i ? '#000' : '#050506'; rr(c, x0 - 3 * S, y0 - 3 * S, kw + 6 * S, wellH, 3 * S); c.fill(); });
+  let y = y0;
+  rows.forEach((row, ri) => {
+    const total = row.reduce((a, k) => a + k[0], 0), scale = 14.5 / total; let x = x0;
+    row.forEach(k => {
+      const w = k[0] * scale * u, h = rowH[ri] * u;
+      g.fillStyle = '#0d0d0f'; rr(g, x + 1.2 * S, y + 1.2 * S, w - 2.4 * S, h - 2.4 * S, 1.6 * S); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.02)'; rr(g, x + 1.6 * S, y + 1.4 * S, w - 3.2 * S, (h - 2.8 * S) * .55, 1.4 * S); g.fill();
+      x += w;
+    });
+    y += rowH[ri] * u;
+  });
+  // speaker grilles
+  g.fillStyle = 'rgba(20,20,22,.55)';
+  for (const side of [-1, 1]) {
+    const gx = W / 2 + side * (kw / 2 + 9 * S) - 4 * S;
+    for (let yy = y0; yy < y0 + wellH - 6 * S; yy += 1.3 * S) for (let xx = gx; xx < gx + 8 * S; xx += 1.3 * S) { g.beginPath(); g.arc(xx, yy, .32 * S, 0, 7); g.fill(); }
+  }
+  // trackpad
+  const tw = 136 * S, th = 86 * S, ty = H - 8 * S - th;
+  g.fillStyle = '#c7c9cc'; rr(g, (W - tw) / 2, ty, tw, th, 7 * S); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.13)'; g.lineWidth = .5 * S; g.stroke();
+  // thumb scoop at the front edge
+  const sg = g.createRadialGradient(W / 2, H, 0, W / 2, H, 30 * S); sg.addColorStop(0, 'rgba(0,0,0,.18)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = sg; g.fillRect(W / 2 - 30 * S, H - 6 * S, 60 * S, 6 * S);
+  return [col, met];
+}
+function blob(renderer, soft = .5) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, `rgba(0,0,0,${soft})`); gr.addColorStop(.55, `rgba(0,0,0,${soft * .35})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); return t;
+}
+
+/* ---------- materials ---------- */
+const M = {};
+function mats() {
+  M.silver = new THREE.MeshPhysicalMaterial({ color: 0xd9dadd, metalness: 1, roughness: .34, clearcoat: .2, clearcoatRoughness: .4 });
+  M.ti = new THREE.MeshPhysicalMaterial({ color: 0xb4aea6, metalness: 1, roughness: .26, clearcoat: .4, clearcoatRoughness: .2 });
+  M.tiDark = new THREE.MeshPhysicalMaterial({ color: 0x3b3b3e, metalness: 1, roughness: .3, clearcoat: .4 });
+  M.glass = new THREE.MeshPhysicalMaterial({ color: 0x030304, metalness: 0, roughness: .06, clearcoat: 1, clearcoatRoughness: .04, reflectivity: .6 });
+  M.bezel = new THREE.MeshPhysicalMaterial({ color: 0x040405, metalness: 0, roughness: .22, clearcoat: .6, clearcoatRoughness: .12, envMapIntensity: .22 });
+  M.hinge = new THREE.MeshStandardMaterial({ color: 0x1e1e20, metalness: .6, roughness: .5 });
+}
+function screenMat(tex) { return new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }); }
+function sheet(mat) { const m = mat.clone(); m.polygonOffset = true; m.polygonOffsetFactor = -4; m.polygonOffsetUnits = -4; return m; }
+
+/* ---------- devices ---------- */
+async function iphone(renderer, s) {
+  const W = 71.5, H = 149.6, T = 8.25, R = 11.2, grp = new THREE.Group();
+  const body = new THREE.ExtrudeGeometry(rrShape(W - 2.2, H - 2.2, R - 1.1), { depth: T - 2.2, bevelEnabled: true, bevelThickness: 1.1, bevelSize: 1.1, bevelSegments: 10, curveSegments: 48 });
+  body.translate(0, 0, -(T - 2.2) / 2);
+  const frame = s.dark ? M.tiDark : M.ti;
+  grp.add(new THREE.Mesh(body, [M.glass, frame]));
+  const glass = shapeUV(new THREE.ShapeGeometry(rrShape(W - .7, H - .7, R - .4), 48), W, H); // front glass sheet
+  const gm = new THREE.Mesh(glass, sheet(M.bezel)); gm.position.z = T / 2 + .08; grp.add(gm);
+  const sw = W - 4.1, sh = H - 4.1;
+  const scr = shapeUV(new THREE.ShapeGeometry(rrShape(sw, sh, R - 2.2), 48), sw, sh);
+  const sm = new THREE.Mesh(scr, screenMat(canvasTex(await phoneCanvas(s.screen), renderer))); sm.position.z = T / 2 + .18; grp.add(sm);
+  const btn = (side, y, len) => { // y measured from the top edge
+    const g = new THREE.CapsuleGeometry(.55, len - 1.1, 6, 16); const b = new THREE.Mesh(g, frame);
+    b.position.set(side * (W / 2 + .05), H / 2 - y - len / 2, 0); b.scale.set(1, 1, 1.6); grp.add(b);
+  };
+  btn(-1, 30, 7); btn(-1, 43, 11.5); btn(-1, 57, 11.5); btn(1, 44, 17); btn(1, 100, 13);
+  grp.userData.size = [W, H, T];
+  return grp;
+}
+async function macbook(renderer, s) {
+  const W = 312.6, D = 221.2, grp = new THREE.Group();
+  const bd = 8, bb = 1.5;
+  const baseGeo = new THREE.ExtrudeGeometry(rrShape(W - 2 * bb, D - 2 * bb, 9), { depth: bd, bevelEnabled: true, bevelThickness: bb, bevelSize: bb, bevelSegments: 8, curveSegments: 40 });
+  shapeUV(baseGeo, W, D);
+  const [kc, km] = keyboardCanvases(W, D);
+  const capMat = M.silver.clone(); capMat.map = canvasTex(kc, renderer); capMat.metalnessMap = new THREE.CanvasTexture(km);
+  const base = new THREE.Mesh(baseGeo, [capMat, M.silver]); base.rotation.x = -Math.PI / 2; base.position.y = bb; grp.add(base);
+  const top = bd + 2 * bb;
+  const hinge = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 248, 32), M.hinge); hinge.rotation.z = Math.PI / 2; hinge.position.set(0, top + .6, -D / 2 + 3.2); grp.add(hinge);
+  // lid
+  const LH = 217, LT = 3.4, lb = .8, lid = new THREE.Group();
+  const lidGeo = new THREE.ExtrudeGeometry(rrShape(W - 2 * lb, LH - 2 * lb, 10), { depth: LT, bevelEnabled: true, bevelThickness: lb, bevelSize: lb, bevelSegments: 6, curveSegments: 40 });
+  lidGeo.translate(0, LH / 2, -LT - lb); lid.add(new THREE.Mesh(lidGeo, M.silver));
+  const bez = new THREE.Mesh(shapeUV(new THREE.ShapeGeometry(rrShape(W - 1.2, LH - 1.2, 9.4), 40), W, LH), sheet(M.bezel)); bez.position.set(0, LH / 2, .1); lid.add(bez);
+  const sw = W - 2 * 6.6, sh = sw / (3024 / 1964);
+  const scr = new THREE.Mesh(shapeUV(new THREE.ShapeGeometry(rrShape(sw, sh, 2.5), 16), sw, sh), screenMat(canvasTex(await macCanvas(s.screen), renderer)));
+  scr.position.set(0, LH - 6.6 - sh / 2, .25); lid.add(scr);
+  lid.position.set(0, top - .5, -D / 2 + 3.2); lid.rotation.x = -rad(s.tilt ?? 18); grp.add(lid); grp.userData.lid = lid;
+  grp.userData.size = [W, D, LH];
+  return grp;
+}
+
+
+async function ipadCanvas(s) {
+  const W = 2732, H = 2048, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = s.bg || '#fff'; g.fillRect(0, 0, W, H);
+  const im = await loadImg(s.img), top = s.full ? 0 : 48, k = Math.max(W / im.width, (H - top) / im.height), dw = im.width * k;
+  g.drawImage(im, (W - dw) / 2, top, dw, im.height * k);
+  if (!s.full) { g.fillStyle = s.bg || '#fff'; g.fillRect(0, 0, W, top); g.fillStyle = '#111'; g.font = '600 30px Inter, sans-serif'; g.textBaseline = 'middle';
+    g.textAlign = 'left'; g.fillText('9:41  Tue 23 Sep', 44, 26); g.textAlign = 'right'; g.fillText('100%', W - 120, 26);
+    rr(g, W - 104, 13, 62, 27, 8); g.lineWidth = 2.5; g.strokeStyle = 'rgba(0,0,0,.45)'; g.stroke(); rr(g, W - 100, 17, 54, 19, 5); g.fill(); }
+  const gl = g.createLinearGradient(0, 0, W * .7, H); gl.addColorStop(0, 'rgba(255,255,255,.08)'); gl.addColorStop(.4, 'rgba(255,255,255,0)');
+  g.fillStyle = gl; g.fillRect(0, 0, W, H);
+  return c;
+}
+async function ipad(renderer, s) {
+  const W = 280.6, H = 214.9, T = 6.4, R = 18, grp = new THREE.Group();
+  const body = new THREE.ExtrudeGeometry(rrShape(W - 2, H - 2, R - 1), { depth: T - 2, bevelEnabled: true, bevelThickness: 1, bevelSize: 1, bevelSegments: 8, curveSegments: 48 });
+  body.translate(0, 0, -(T - 2) / 2);
+  const frame = s.silver ? M.silver : M.tiDark;
+  grp.add(new THREE.Mesh(body, [M.glass, frame]));
+  const gm = new THREE.Mesh(shapeUV(new THREE.ShapeGeometry(rrShape(W - .7, H - .7, R - .4), 48), W, H), sheet(M.bezel)); gm.position.z = T / 2 + .08; grp.add(gm);
+  const sw = W - 2 * 8.85, sh = H - 2 * 8.85;
+  const sm = new THREE.Mesh(shapeUV(new THREE.ShapeGeometry(rrShape(sw, sh, 10), 40), sw, sh), screenMat(canvasTex(await ipadCanvas(s.screen), renderer))); sm.position.z = T / 2 + .18; grp.add(sm);
+  const cam = new THREE.Mesh(new THREE.CircleGeometry(1.1, 24), new THREE.MeshBasicMaterial({ color: 0x15171c })); cam.position.set(0, H / 2 - 4.4, T / 2 + .2); grp.add(cam);
+  return grp;
+}
+/* ---------- scene ---------- */
+window.go = async function (cfg) {
+  const [w, h] = cfg.size;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1); renderer.setSize(w, h); renderer.setClearColor(0x000000, 0);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = cfg.exposure ?? 1.0;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
+  document.body.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .03).texture;
+  scene.environmentIntensity = cfg.env ?? 1;
+  mats();
+  const key = new THREE.DirectionalLight(0xffffff, cfg.key ?? 1.6); key.position.set(-260, 700, 420); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 14; key.shadow.blurSamples = 24; key.shadow.bias = -.0004;
+  Object.assign(key.shadow.camera, { left: -500, right: 500, top: 500, bottom: -500, near: 10, far: 2000 }); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xdfe9ff, cfg.rim ?? .8); rim.position.set(400, 250, -300); scene.add(rim);
+  if (cfg.ground !== false) {
+    const gp = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.ShadowMaterial({ opacity: cfg.shadow ?? .28 }));
+    gp.rotation.x = -Math.PI / 2; gp.receiveShadow = true; scene.add(gp);
+  }
+  const placed = [];
+  for (const d of cfg.devices) {
+    const o = d.type === 'mac' ? await macbook(renderer, d) : d.type === 'ipad' ? await ipad(renderer, d) : await iphone(renderer, d);
+    placed.push([o, d]);
+    o.traverse(m => { if (m.isMesh) { m.castShadow = true; } });
+    o.position.set(...(d.pos || [0, 0, 0])); o.rotation.set(rad(d.rot?.[0] || 0), rad(d.rot?.[1] || 0), rad(d.rot?.[2] || 0));
+    scene.add(o);
+    if (d.blob) { // soft contact shadow
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(d.blob[0], d.blob[1]), new THREE.MeshBasicMaterial({ map: blob(renderer, d.blob[2] ?? .55), transparent: true, depthWrite: false }));
+      b.rotation.x = -Math.PI / 2; b.position.set(d.pos[0] + (d.blob[3] || 0), .2, d.pos[2] + (d.blob[4] || 0)); scene.add(b);
+    }
+  }
+  const cam = new THREE.PerspectiveCamera(cfg.fov ?? 20, w / h, cfg.near ?? 400, 6000);
+  cam.position.set(...cfg.cam); cam.lookAt(new THREE.Vector3(...cfg.target)); if (cfg.shift) cam.setViewOffset(w, h, cfg.shift[0], cfg.shift[1], w, h);
+  renderer.render(scene, cam);
+  await new Promise(r => requestAnimationFrame(r));
+  scene.updateMatrixWorld(true);
+  const proj = obj => { const b = new THREE.Box3().setFromObject(obj), xs = [], ys = [];
+    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
+      const v = new THREE.Vector3(x, y, z).project(cam); xs.push((v.x + 1) / 2 * w); ys.push((1 - v.y) / 2 * h); }
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map(v => Math.round(v * 10) / 10); };
+  // screen-space corners of the lid's front face (a tilted plane), more precise than its box
+  const face = (obj, wmm, hmm) => { const pts = [[-wmm / 2, 0], [wmm / 2, 0], [-wmm / 2, hmm], [wmm / 2, hmm]].map(([x, y]) => {
+      const v = new THREE.Vector3(x, y, 0); obj.localToWorld(v); v.project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; });
+    return [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))].map(v => Math.round(v * 10) / 10); };
+  return placed.map(([o, d]) => ({ type: d.type, box: proj(o), lid: o.userData.lid ? face(o.userData.lid, 312.6, 217) : null }));
+};
+window.ready = true;
+</script></body></html>

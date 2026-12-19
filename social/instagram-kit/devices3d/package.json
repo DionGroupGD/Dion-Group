@@ -1,0 +1,6 @@
+{
+  "name": "dion-instagram-devices3d",
+  "private": true,
+  "description": "Photoreal MacBook Pro, iPhone and iPad Pro renders for the Instagram kit",
+  "dependencies": { "three": "0.169.0" }
+}

@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:C;src:url(a/commissioner-latin-wght-normal.woff2) format('woff2');font-weight:100 900;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF,U+2212,U+2022}
+@font-face{font-family:C;src:url(a/commissioner-latin-ext-wght-normal.woff2) format('woff2');font-weight:100 900;unicode-range:U+0100-024F,U+1E00-1EFF}
+@font-face{font-family:C;src:url(a/commissioner-greek-wght-normal.woff2) format('woff2');font-weight:100 900;unicode-range:U+0370-03FF,U+1F00-1FFF}
+@font-face{font-family:M;src:url(a/jetbrains-mono-latin-wght-normal.woff2) format('woff2');font-weight:100 800;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF,U+2212,U+2022}
+@font-face{font-family:M;src:url(a/jetbrains-mono-latin-ext-wght-normal.woff2) format('woff2');font-weight:100 800;unicode-range:U+0100-024F}
+@font-face{font-family:M;src:url(a/jetbrains-mono-greek-wght-normal.woff2) format('woff2');font-weight:100 800;unicode-range:U+0370-03FF}
+@font-face{font-family:I;src:url(a/inter-latin.woff2) format('woff2');font-weight:100 900;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF,U+2212,U+2022}
+@font-face{font-family:I;src:url(a/inter-greek.woff2) format('woff2');font-weight:100 900;unicode-range:U+0370-03FF,U+1F00-1FFF}
+html,body{margin:0;padding:0;background:#000}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:#fcfaf8;color:#16131d;font-family:C,sans-serif;-webkit-font-smoothing:antialiased}
+#stage>div{position:absolute;left:0;top:0;width:1080px;height:1920px}
+#fx,#cap,#hdr,#over{pointer-events:none}
+</style></head><body>
+<div id="stage"><div id="bgl"></div><div id="main"></div><div id="hdr"></div><div id="cap"></div><div id="fx"></div><div id="over"></div></div>
+<script src="engine.js"></script>
+<script src="brand.js"></script>
+<script>
+// only the Reel scripts in this folder can be loaded
+const REELS = { qa: 'qa.js', alt: 'alt.js', axon: 'axon.js', intro: 'intro.js' };
+const R = new URLSearchParams(location.search).get('r');
+const s = document.createElement('script'); s.src = Object.prototype.hasOwnProperty.call(REELS, R) ? REELS[R] : REELS.qa;
+s.onload = async () => {
+  await document.fonts.ready;
+  const imgs = [...document.images, ...[...document.querySelectorAll('div')].map(d => d.style.backgroundImage).filter(Boolean).map(b => { const i = new Image(); i.src = b.slice(5, -2); return i; })];
+  await Promise.all(imgs.map(i => i.decode().catch(() => {})));
+  // make sure every font face used is loaded
+  await Promise.all(['520 80px C', '500 22px M', '500 30px I', '600 30px I', '400 30px I'].map(f => document.fonts.load(f, 'Aaλ€')));
+  seek(0); window.READY = true;
+};
+document.body.appendChild(s);
+</script></body></html>
